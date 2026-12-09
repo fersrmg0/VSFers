@@ -1,5 +1,5 @@
 // Fers Vector Studio - service worker (funciona sin internet)
-const CACHE = 'fvs-v1';
+const CACHE = 'fvs-v2';
 const SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {

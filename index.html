@@ -50,7 +50,7 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}
 </style>
 </head>
 <body>
-<header><h1>Fers Vector Studio</h1><span class="pill">v1</span></header>
+<header><h1>Fers Vector Studio</h1><span class="pill">v2</span></header>
 <main>
 
 <section class="card">
@@ -67,7 +67,7 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}
 <section class="card">
   <h2>2. Guion</h2>
   <textarea id="script" placeholder="Escribe o pega tu guion aquí. Cada frase que termina en . ! o ? será una escena."></textarea>
-  <p class="muted">Palabras como tiburón, peces, dinero, amor, tiempo, idea, Dios, mundo, casa o cohete ponen dibujos automáticos.</p>
+  <p class="muted">Palabras como tiburón, peces, ballena, pulpo, dinero, amor, tiempo, idea, Dios, mundo, casa o cohete ponen dibujos automáticos. Si una frase nombra varias cosas, salen varios dibujos.</p>
 </section>
 
 <section class="card">
@@ -96,7 +96,7 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}
 
 <section class="card">
   <h2>5. Escenas <span class="pill" id="scCount">0</span></h2>
-  <p class="muted">Cambia el dibujo, el fondo, el texto o el segundo en que empieza cada escena.</p>
+  <p class="muted">Cambia los dibujos, el fondo, dónde salen las letras, el texto o el segundo en que empieza cada escena.</p>
   <div id="sceneList"></div>
 </section>
 
@@ -128,9 +128,9 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}
     <button id="newBtn">Nuevo</button>
   </div>
   <label>Importar escenas (JSON hecho por Claude)</label>
-  <textarea id="jsonBox" placeholder='{"formato":"9:16","escenas":[{"inicio":0,"fin":3,"texto":"El tiburón asesino","personaje":"tiburon","fondo":"oceano"}]}'></textarea>
+  <textarea id="jsonBox" placeholder='{"formato":"9:16","escenas":[{"inicio":0,"fin":3,"texto":"El tiburón asesino","personaje":"tiburon","extras":["pez"],"fondo":"oceano","letras":"arriba"}]}'></textarea>
   <button id="importBtn" style="margin-top:8px">Importar JSON</button>
-  <p class="muted">Personajes: tiburon, pez, pajaro, gato, perro, persona, sol, corazon, dinero, casa, arbol, estrella, cohete, reloj, idea, mundo, libro, cruz, corona, ninguno. Fondos: abstracto, oceano, cielo, noche, bosque, ciudad, dramatico.</p>
+  <p class="muted">Personajes: tiburon, pez, ballena, pulpo, pajaro, gato, perro, persona, sol, corazon, dinero, casa, arbol, estrella, cohete, reloj, idea, mundo, libro, cruz, corona, ninguno. Fondos: abstracto, oceano, cielo, noche, bosque, ciudad, dramatico. Letras: auto, arriba, abajo.</p>
 </section>
 
 </main>
@@ -145,6 +145,7 @@ const lerp = (a, b, p) => a + (b - a) * p;
 const out = p => 1 - Math.pow(1 - p, 3);
 const inOut = p => p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
 const back = p => { const c = 1.70158; return 1 + (c + 1) * Math.pow(p - 1, 3) + c * Math.pow(p - 1, 2); };
+const bounce = p => { const n = 7.5625, d = 2.75; if (p < 1 / d) return n * p * p; if (p < 2 / d) return n * (p -= 1.5 / d) * p + .75; if (p < 2.5 / d) return n * (p -= 2.25 / d) * p + .9375; return n * (p -= 2.625 / d) * p + .984375; };
 const norm = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, '');
 function rng(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 function hash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
@@ -152,24 +153,27 @@ function fmtTime(s) { s = Math.max(0, s); const m = Math.floor(s / 60), r = Math
 function toast(msg, ms = 2800) { const t = $('toast'); t.textContent = msg; t.classList.remove('hidden'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.add('hidden'), ms); }
 
 /* ================= DATOS ================= */
-const CHARS = [['ninguno', 'Solo letras y formas'], ['tiburon', 'Tiburón'], ['pez', 'Peces'], ['pajaro', 'Pájaro'], ['gato', 'Gato'], ['perro', 'Perro'], ['persona', 'Persona'], ['sol', 'Sol'], ['corazon', 'Corazón'], ['dinero', 'Dinero'], ['casa', 'Casa'], ['arbol', 'Árbol'], ['estrella', 'Estrella'], ['cohete', 'Cohete'], ['reloj', 'Reloj'], ['idea', 'Idea (bombilla)'], ['mundo', 'Mundo'], ['libro', 'Libro'], ['cruz', 'Cruz'], ['corona', 'Corona']];
+const CHARS = [['ninguno', 'Ninguno'], ['tiburon', 'Tiburón'], ['pez', 'Peces'], ['ballena', 'Ballena'], ['pulpo', 'Pulpo'], ['pajaro', 'Pájaro'], ['gato', 'Gato'], ['perro', 'Perro'], ['persona', 'Persona'], ['sol', 'Sol'], ['corazon', 'Corazón'], ['dinero', 'Dinero'], ['casa', 'Casa'], ['arbol', 'Árbol'], ['estrella', 'Estrella'], ['cohete', 'Cohete'], ['reloj', 'Reloj'], ['idea', 'Idea (bombilla)'], ['mundo', 'Mundo'], ['libro', 'Libro'], ['cruz', 'Cruz'], ['corona', 'Corona']];
 const BGS = [['abstracto', 'Formas de colores'], ['oceano', 'Océano'], ['cielo', 'Cielo'], ['noche', 'Noche / espacio'], ['bosque', 'Bosque'], ['ciudad', 'Ciudad'], ['dramatico', 'Dramático']];
+const TPOS = [['auto', 'Automático'], ['top', 'Arriba'], ['bottom', 'Abajo']];
 const KW_CHAR = {
   tiburon: 'tiburon,tiburones,depredador,depredadores,mandibula,mandibulas,dientes,colmillos',
-  pez: 'pez,peces,pescado,pescados,acuario,pecera,ballena,ballenas,delfin,delfines',
+  pez: 'pez,peces,pescado,pescados,acuario,pecera,delfin,delfines,presa,presas',
+  ballena: 'ballena,ballenas,orca,orcas',
+  pulpo: 'pulpo,pulpos,calamar,calamares,tentaculos',
   pajaro: 'pajaro,pajaros,ave,aves,volar,vuela,vuelan,aguila,paloma,alas',
   gato: 'gato,gatos,gatito,gatitos,felino,felinos',
   perro: 'perro,perros,perrito,perritos,cachorro,cachorros,mascota,mascotas',
-  persona: 'persona,personas,hombre,hombres,mujer,mujeres,gente,nino,nina,ninos,hijo,hija,hijos,amigo,amigos',
+  persona: 'persona,personas,hombre,hombres,mujer,mujeres,gente,nino,nina,ninos,hijo,hija,hijos,amigo,amigos,humano,humanos,nadador,nadadores,buzo,buzos',
   sol: 'sol,verano,calor,soleado,amanecer',
   corazon: 'amor,corazon,corazones,amar,familia,pareja,matrimonio,esposa,esposo',
   dinero: 'dinero,plata,ahorro,ahorrar,ahorros,dolares,libras,euros,pagar,pago,invertir,inversion,riqueza,rico,ricos,finanzas,precio,deuda,deudas,sueldo,salario,ganar,negocio',
   casa: 'casa,casas,hogar,vivienda,hipoteca,alquiler',
   arbol: 'arbol,arboles,naturaleza,planta,plantas,semilla',
-  estrella: 'estrella,exito,brillar,brilla,sueno,suenos,meta,metas,famoso',
+  estrella: 'estrella,exito,brillar,brilla,sueno,suenos,meta,metas,famoso,increible,increibles',
   cohete: 'cohete,cohetes,lanzar,despegar,crecer,crecimiento,rapido,velocidad,acelerar',
   reloj: 'tiempo,reloj,hora,horas,minuto,minutos,segundos,tarde,pronto,rutina',
-  idea: 'idea,ideas,pensar,piensa,piensas,mente,aprender,secreto,secretos,truco,trucos,consejo,consejos,cerebro',
+  idea: 'idea,ideas,pensar,piensa,piensas,mente,aprender,secreto,secretos,truco,trucos,consejo,consejos,cerebro,sabias,dato,datos,oler,olfato',
   mundo: 'mundo,planeta,tierra,pais,paises,viajar,viaje,viajes,internacional',
   libro: 'libro,libros,leer,lectura,biblia,estudiar,estudio,escuela,historia',
   cruz: 'dios,jesus,jesucristo,cristo,fe,iglesia,oracion,orar,senor,salvacion',
@@ -181,20 +185,22 @@ const KW_BG = {
   noche: 'noche,espacio,estrellas,luna,oscuro,oscuridad,universo,galaxia',
   bosque: 'bosque,bosques,selva,montana,montanas',
   ciudad: 'ciudad,trabajo,empresa,calle,edificio,oficina,trafico',
-  dramatico: 'peligro,peligroso,muerte,miedo,terror,asesino,asesinos,mortal,ataque,cuidado,alerta'
+  dramatico: 'peligro,peligroso,muerte,miedo,terror,asesino,asesinos,mortal,ataque,ataques,cuidado,alerta,sangre'
 };
-const HOME = { tiburon: 'oceano', pez: 'oceano', pajaro: 'cielo', cohete: 'noche', arbol: 'bosque', estrella: 'noche', sol: 'cielo', casa: 'cielo', mundo: 'noche', cruz: 'cielo' };
+const HOME = { tiburon: 'oceano', pez: 'oceano', ballena: 'oceano', pulpo: 'oceano', pajaro: 'cielo', cohete: 'noche', arbol: 'bosque', estrella: 'noche', sol: 'cielo', casa: 'cielo', mundo: 'noche', cruz: 'cielo' };
+const SWIM = { tiburon: 1, pez: 1, pajaro: 1, ballena: 1 };
 const EMPH = new Set('nunca,siempre,todo,todos,nada,mejor,peor,mas,gran,enorme,increible,secreto,importante,verdad,unico,nadie,jamas,primero,ahora,hoy,gratis,facil,rapido,cuidado'.split(','));
 function buildMap(o) { const m = {}; for (const k in o) o[k].split(',').forEach(w => m[w] = k); return m; }
 const MAP_CHAR = buildMap(KW_CHAR), MAP_BG = buildMap(KW_BG);
 function match(map, t) { if (!t) return null; return map[t] || (t.endsWith('es') && map[t.slice(0, -2)]) || (t.endsWith('s') && map[t.slice(0, -1)]) || null; }
+const POS_PATTERN = ['top', 'bottom', 'top', 'top', 'bottom', 'bottom'];
 
 const THEMES = {
-  vibrante: { name: 'Vibrante', text: '#ffffff', stroke: '#14142b', acc: ['#ffd23f', '#ff4d6d', '#3ae374', '#18dcff', '#ff9f1c'], abs: [['#5f27cd', '#341f97'], ['#ee5253', '#8e1f2f'], ['#0abde3', '#00566b'], ['#10ac84', '#0b5e45'], ['#ff9f43', '#c44569']] },
-  neon: { name: 'Neón', text: '#ffffff', stroke: '#05010f', acc: ['#39ff14', '#ff2bd6', '#00f0ff', '#fff200'], abs: [['#2a0057', '#05010f'], ['#002a4a', '#000814'], ['#3a0040', '#0a0012']] },
-  calido: { name: 'Cálido', text: '#fff8e7', stroke: '#3d0c02', acc: ['#ffd60a', '#ff006e', '#fb8500', '#ffe066'], abs: [['#d62828', '#6a040f'], ['#f77f00', '#9d0208'], ['#e85d04', '#370617']] },
-  pastel: { name: 'Pastel', text: '#2b2d42', stroke: '#ffffff', acc: ['#ff5d8f', '#3a86ff', '#8338ec', '#ff7b00'], abs: [['#ffd6e0', '#c1fba4'], ['#cdb4db', '#bde0fe'], ['#fff1b6', '#ffc8dd']] },
-  dramatico: { name: 'Dramático', text: '#ffffff', stroke: '#000000', acc: ['#ff2e2e', '#ffd23f', '#ffffff'], abs: [['#2a2a2a', '#000000'], ['#3b0000', '#000000'], ['#0d1b2a', '#000000']] }
+  vibrante: { name: 'Vibrante', text: '#ffffff', stroke: '#14142b', pill: 'rgba(12,12,35,.55)', acc: ['#ffd23f', '#ff4d6d', '#3ae374', '#18dcff', '#ff9f1c'], abs: [['#5f27cd', '#341f97'], ['#ee5253', '#8e1f2f'], ['#0abde3', '#00566b'], ['#10ac84', '#0b5e45'], ['#ff9f43', '#c44569']] },
+  neon: { name: 'Neón', text: '#ffffff', stroke: '#05010f', pill: 'rgba(0,0,0,.6)', acc: ['#39ff14', '#ff2bd6', '#00f0ff', '#fff200'], abs: [['#2a0057', '#05010f'], ['#002a4a', '#000814'], ['#3a0040', '#0a0012']] },
+  calido: { name: 'Cálido', text: '#fff8e7', stroke: '#3d0c02', pill: 'rgba(40,8,0,.55)', acc: ['#ffd60a', '#ff006e', '#fb8500', '#ffe066'], abs: [['#d62828', '#6a040f'], ['#f77f00', '#9d0208'], ['#e85d04', '#370617']] },
+  pastel: { name: 'Pastel', text: '#2b2d42', stroke: '#ffffff', pill: 'rgba(255,255,255,.75)', acc: ['#ff5d8f', '#3a86ff', '#8338ec', '#ff7b00'], abs: [['#ffd6e0', '#c1fba4'], ['#cdb4db', '#bde0fe'], ['#fff1b6', '#ffc8dd']] },
+  dramatico: { name: 'Dramático', text: '#ffffff', stroke: '#000000', pill: 'rgba(0,0,0,.6)', acc: ['#ff2e2e', '#ffd23f', '#ffffff'], abs: [['#2a2a2a', '#000000'], ['#3b0000', '#000000'], ['#0d1b2a', '#000000']] }
 };
 const FONT_MAIN = ['Bebas Neue', 'Anton', 'Fredoka', 'Righteous', 'Bangers'];
 const FONT_KEY = ['Permanent Marker', 'Pacifico', 'Lobster', 'Bangers'];
@@ -281,18 +287,31 @@ function timeScenes(sents, dur, an) {
   const starts = [0, ...bounds], ends = [...bounds, dur];
   return sents.map((s, i) => ({ start: +starts[i].toFixed(2), end: +Math.max(starts[i] + 0.3, ends[i]).toFixed(2), text: s }));
 }
+function findChars(text) {
+  const found = [];
+  text.split(/\s+/).map(norm).forEach(t => { const m = match(MAP_CHAR, t); if (m && !found.includes(m)) found.push(m); });
+  return found;
+}
 function autoAssign(list) {
-  let prev = null;
-  for (const sc of list) {
-    const toks = sc.text.split(/\s+/).map(norm);
-    let ch = null, bg = null;
-    for (const t of toks) { if (!ch) ch = match(MAP_CHAR, t); if (!bg) bg = match(MAP_BG, t); }
-    if (ch) { sc.char = ch; sc.cont = 0; }
-    else if (prev && prev.char !== 'ninguno' && prev.cont < 1) { sc.char = prev.char; sc.cont = prev.cont + 1; }
-    else { sc.char = 'ninguno'; sc.cont = 0; }
-    sc.bg = bg || (ch && HOME[ch]) || (prev ? prev.bg : (HOME[sc.char] || 'abstracto'));
+  const counts = {};
+  const founds = list.map(sc => { const f = findChars(sc.text); f.forEach(c => counts[c] = (counts[c] || 0) + 1); return f; });
+  const topic = Object.keys(counts).filter(k => k !== 'idea').sort((a, b) => counts[b] - counts[a])[0] || Object.keys(counts)[0] || 'persona';
+  let prev = null, run = 0;
+  list.forEach((sc, i) => {
+    const f = founds[i]; let main, extras = [];
+    if (f.length) {
+      main = f[0]; extras = f.slice(1, 3);
+      if (main === 'idea' && topic !== 'idea') { extras = [main, ...extras].slice(0, 2); main = topic; }
+      else if (!f.includes(topic) && prev && prev.char === topic) extras = [topic, ...extras].slice(0, 2);
+    } else if (prev && run < 2) { main = prev.char; extras = (prev.extras || []).slice(0, 1); }
+    else { main = topic; extras = (main !== 'persona' && i % 2) ? ['persona'] : []; }
+    extras = extras.filter(e => e !== main);
+    run = prev && prev.char === main ? run + 1 : 0;
+    sc.char = main; sc.extras = extras; sc.cont = prev && prev.char === main ? 1 : 0; sc.tpos = 'auto';
+    let bg = null; sc.text.split(/\s+/).map(norm).forEach(t => { if (!bg) bg = match(MAP_BG, t); });
+    sc.bg = bg || (f.length && HOME[main]) || (prev ? prev.bg : (HOME[main] || 'abstracto'));
     prev = sc;
-  }
+  });
 }
 function generate() {
   const txt = $('script').value.trim();
@@ -321,7 +340,8 @@ function sceneStyle(sc, pal) {
   const ai = Math.floor(r() * pal.acc.length);
   const st = {
     key, mainFont, keyFont, accent: pal.acc[ai], accent2: pal.acc[(ai + 1) % pal.acc.length],
-    trans: Math.floor(r() * 3), arrow: r() < 0.55, absIdx: Math.floor(r() * pal.abs.length),
+    trans: Math.floor(r() * 3), arrow: r() < 0.45, absIdx: Math.floor(r() * pal.abs.length),
+    enter: Math.floor(r() * 4), enterEx: Math.floor(r() * 4), zoomDir: r() < 0.5 ? 1 : -1,
     sparkles: Array.from({ length: 6 }, () => ({ x: r(), y: r(), ph: r() * 6, k: 0.6 + r() * 0.8 })),
     shapes: Array.from({ length: 7 }, () => ({ type: Math.floor(r() * 3), x: r(), y: r(), r: 0.08 + r() * 0.2, rot: (r() - .5) * 0.8, ph: r() * 6, c: pal.acc[Math.floor(r() * pal.acc.length)] }))
   };
@@ -373,6 +393,17 @@ function fish(c, x, y, k, col, light, t, ph) {
   P(c, 'M45,7 Q40,12 35,9', null, OL, 3);
   c.restore();
 }
+function jelly(c, x, y, r, t, ph, col) {
+  for (let k = 0; k < 4; k++) {
+    const x0 = x - r * 0.6 + k * r * 0.4;
+    c.beginPath(); c.moveTo(x0, y);
+    for (let j = 1; j <= 8; j++) c.lineTo(x0 + Math.sin(t * 3 + ph + j * 0.8 + k) * r * 0.15, y + j * r * 0.22);
+    c.strokeStyle = col; c.lineWidth = r * 0.1; c.lineCap = 'round'; c.stroke();
+  }
+  c.save(); c.translate(x, y); const pulse = 1 + 0.12 * Math.sin(t * 3 + ph); c.scale(pulse, 1 / pulse);
+  c.beginPath(); c.arc(0, 0, r, Math.PI, 0); c.quadraticCurveTo(0, r * 0.35, -r, 0); c.fillStyle = col; c.fill();
+  c.restore();
+}
 const CH = {
   tiburon(c, t) {
     c.save(); c.scale(0.85, 0.85); c.translate(15, 5);
@@ -390,6 +421,33 @@ const CH = {
     c.restore();
   },
   pez(c, t) { fish(c, 10, 5, 1, '#ff8c1a', '#ffc27a', t, 0); fish(c, -65, -78, .55, '#2ec4ff', '#9ee7ff', t, 1.3); fish(c, -58, 82, .5, '#ffd23f', '#fff2a8', t, 2.1); },
+  ballena(c, t) {
+    c.save(); c.scale(0.9, 0.9);
+    for (let k = 0; k < 3; k++) { const p = (t * 1.1 + k * 0.33) % 1; c.globalAlpha = 1 - p; C(c, 30 + (k - 1) * 28 * p, -62 - p * 60, 6 + p * 6, '#bde0fe'); }
+    c.globalAlpha = 1; L(c, [30, -54, 30, -72], '#bde0fe', 6);
+    c.save(); c.translate(-92, 6); c.rotate(Math.sin(t * 3) * 0.25); P(c, 'M0,0 C-20,-10 -40,-40 -50,-38 C-42,-18 -38,-4 -30,2 C-38,8 -42,22 -50,42 C-40,44 -20,14 0,6 Z', '#3d5a80', OL); c.restore();
+    P(c, 'M-95,8 C-90,-50 30,-62 92,-8 C104,10 92,46 60,48 L-55,48 C-88,44 -96,30 -95,8 Z', '#4a6fa5', OL);
+    P(c, 'M-60,30 C-20,48 40,50 92,18 C86,42 64,48 40,48 L-50,48 C-62,44 -64,38 -60,30 Z', '#cfe2f3');
+    for (let k = 0; k < 4; k++) L(c, [-30 + k * 26, 38, -26 + k * 26, 47], '#9fb8d6', 3);
+    P(c, 'M10,26 L-22,60 L32,30 Z', '#3d5a80', OL);
+    C(c, 60, 2, 5.5, '#111'); C(c, 61.5, 0.5, 1.8, '#fff');
+    P(c, 'M68,20 Q82,24 94,14', null, OL, 3);
+    c.restore();
+  },
+  pulpo(c, t) {
+    for (let k = 0; k < 6; k++) {
+      const x0 = -45 + k * 18, ph = k * 0.9, s1 = Math.sin(t * 3 + ph), s2 = Math.sin(t * 3 + ph + 1.2);
+      const d = `M${x0},10 C${x0 + s1 * 22},50 ${x0 - s1 * 22},75 ${x0 + s2 * 26 + (k - 2.5) * 10},100`;
+      P(c, d, null, OL, 18); P(c, d, null, '#c77dff', 12);
+    }
+    E(c, 0, -30, 58, 62, '#c77dff', 0, OL);
+    C(c, -26, -62, 7, '#9d4edd'); C(c, 20, -72, 9, '#9d4edd'); C(c, 34, -42, 5, '#9d4edd');
+    const b = blink(t, .7);
+    E(c, -20, -20, 12, 12 * b, '#fff', 0, OL); E(c, 20, -20, 12, 12 * b, '#fff', 0, OL);
+    if (b > .5) { C(c, -18 + Math.sin(t) * 3, -19, 6, '#111'); C(c, 22 + Math.sin(t) * 3, -19, 6, '#111'); }
+    P(c, 'M-12,4 Q0,14 12,4', null, OL, 3);
+    C(c, -36, -4, 6, 'rgba(255,120,160,.5)'); C(c, 36, -4, 6, 'rgba(255,120,160,.5)');
+  },
   pajaro(c, t) {
     const f = Math.sin(t * 12);
     P(c, 'M-40,0 L-78,-14 L-74,6 L-80,22 Z', '#3a9fd0', OL);
@@ -508,7 +566,7 @@ const CH = {
     c.save(); c.translate(Math.sin(t * 20) * 1.5, Math.sin(t * 2) * 8);
     for (let i = 0; i < 5; i++) { const p = (t * 1.2 + i * 0.2) % 1; c.globalAlpha = 1 - p; C(c, Math.sin(i * 3) * 10, 70 + p * 70, 10 + p * 20, '#d9d9e8'); }
     c.globalAlpha = 1;
-    const fl = 30 + Math.random() * 18;
+    const fl = 30 + Math.abs(Math.sin(t * 37)) * 18;
     P(c, `M-20,48 Q0,${48 + fl * 2} 20,48 Z`, '#ff6b35'); P(c, `M-11,48 Q0,${48 + fl * 1.2} 11,48 Z`, '#ffd23f');
     poly(c, [-25, 10, -52, 58, -24, 48], '#e63946', OL); poly(c, [25, 10, 52, 58, 24, 48], '#e63946', OL);
     P(c, 'M0,-98 C36,-62 36,18 25,50 L-25,50 C-36,18 -36,-62 0,-98 Z', '#f1f1f6', OL);
@@ -590,11 +648,11 @@ const BUBS = Array.from({ length: 30 }, () => ({ x: RB(), ph: RB() * 1000, sp: 3
 const STARS = Array.from({ length: 90 }, () => ({ x: RB(), y: RB(), r: 0.5 + RB() * 1.8, ph: RB() * 6 }));
 const CLOUDS = Array.from({ length: 6 }, () => ({ x: RB(), y: 0.05 + RB() * 0.4, sp: 0.01 + RB() * 0.02, k: 0.6 + RB() * 0.8 }));
 const BLD = Array.from({ length: 22 }, () => ({ w: 0.04 + RB() * 0.06, h: 0.15 + RB() * 0.35, s: Math.floor(RB() * 1000) }));
+const EMBERS = Array.from({ length: 24 }, () => ({ x: RB(), ph: RB() * 100, sp: 0.03 + RB() * 0.06, r: 0.3 + RB() * 0.6 }));
 function grad(c, H, a, b) { const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, a); g.addColorStop(1, b); return g; }
 const BG = {
   oceano(c, W, H, t) {
     c.fillStyle = grad(c, H, '#0e6ba8', '#03203a'); c.fillRect(0, 0, W, H);
-    c.fillStyle = 'rgba(255,255,255,0.06)';
     for (let i = 0; i < 4; i++) { const x = W * (0.1 + i * 0.25) + Math.sin(t * 0.5 + i) * W * 0.04; poly(c, [x, 0, x + W * 0.1, 0, x + W * 0.24, H, x + W * 0.02, H], 'rgba(255,255,255,0.06)'); }
     const U = Math.min(W, H) / 100;
     c.lineWidth = U * 0.35; c.strokeStyle = 'rgba(190,230,255,.6)';
@@ -665,156 +723,278 @@ const BG = {
   },
   dramatico(c, W, H, t) {
     c.fillStyle = grad(c, H, '#0a0a0a', '#4a0000'); c.fillRect(0, 0, W, H);
-    c.fillStyle = 'rgba(255,40,40,0.06)';
     const M = Math.max(W, H), off = (t * M * 0.05) % (M * 0.16);
+    c.fillStyle = 'rgba(255,40,40,0.06)';
     for (let x = -M; x < M * 2; x += M * 0.16) { c.beginPath(); c.moveTo(x + off, 0); c.lineTo(x + off + M * 0.06, 0); c.lineTo(x + off - M * 0.3, H); c.lineTo(x + off - M * 0.36, H); c.fill(); }
     const g = c.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.3, W / 2, H / 2, M * 0.75); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.7)'); c.fillStyle = g; c.fillRect(0, 0, W, H);
   }
 };
 
-/* ================= TEXTO DINÁMICO ================= */
-function layout(c, sc, W, H, st, pal, meta) {
-  const key = `${W}x${H}|${S.theme}|${sc.text}|${sc.char}|${S.subs}`;
+/* ================= VIDA EN EL FONDO (animales y cosas pequeñas) ================= */
+const AMB = {
+  oceano(c, W, H, t, U) {
+    const cols = [['#ff8c1a', '#ffc27a'], ['#2ec4ff', '#9ee7ff'], ['#ffd23f', '#fff2a8'], ['#ff5d8f', '#ffc2d4']];
+    for (let k = 0; k < 6; k++) {
+      const dir = k % 2 ? -1 : 1, sp = (0.05 + k * 0.012) * W, span = W * 1.4;
+      const pos = (t * sp + k * W * 0.37) % span, x = dir > 0 ? pos - W * 0.2 : W * 1.2 - pos, y = H * (0.14 + k * 0.13);
+      const col = cols[k % cols.length];
+      c.save(); c.globalAlpha = 0.8; c.translate(x, y); c.scale(dir, 1); fish(c, 0, 0, U * 0.075, col[0], col[1], t, k); c.restore();
+    }
+    for (let j = 0; j < 2; j++) {
+      const y = H * 1.05 - ((t * U * 2.5 + j * H * 0.55) % (H * 1.2)), x = W * (0.15 + 0.7 * j) + Math.sin(t * 0.8 + j) * W * 0.04;
+      c.globalAlpha = 0.55; jelly(c, x, y, U * 4, t, j * 2, j ? '#ffafcc' : '#cdb4db'); c.globalAlpha = 1;
+    }
+  },
+  cielo(c, W, H, t, U) {
+    for (let k = 0; k < 5; k++) {
+      const x = ((t * W * 0.05 * (1 + k * 0.2) + k * W * 0.3) % (W * 1.2)) - W * 0.1, y = H * (0.1 + 0.06 * k) + Math.sin(t * 2 + k) * U, f = Math.sin(t * 9 + k) * 0.8, w = U * (2 + k % 2);
+      c.beginPath(); c.moveTo(x - w, y - f * w); c.quadraticCurveTo(x - w / 2, y, x, y); c.quadraticCurveTo(x + w / 2, y, x + w, y - f * w);
+      c.strokeStyle = '#1b263b'; c.lineWidth = U * 0.45; c.lineCap = 'round'; c.stroke();
+    }
+  },
+  noche(c, W, H, t, U) {
+    const x = W * 0.15 + Math.sin(t * 0.2) * W * 0.03, y = H * 0.2;
+    C(c, x, y, U * 4.5, '#ff9f6b');
+    c.save(); c.translate(x, y); c.rotate(-0.4); E(c, 0, 0, U * 8, U * 2, null); c.strokeStyle = '#ffd6a5'; c.lineWidth = U * 0.6; c.stroke(); c.restore();
+  },
+  bosque(c, W, H, t, U) {
+    const cols = ['#ff5d8f', '#ffd23f', '#4cc9f0', '#c77dff'];
+    for (let k = 0; k < 4; k++) {
+      const x = W * (0.15 + 0.23 * k) + Math.sin(t * 0.7 + k) * W * 0.08, y = H * (0.35 + 0.08 * (k % 2)) + Math.cos(t * 0.9 + k * 2) * H * 0.05;
+      const f = Math.abs(Math.sin(t * 12 + k)) + 0.15, s = U * 2.2;
+      E(c, x - s * f * 0.7, y, s * f, s * 1.2, cols[k], 0.3); E(c, x + s * f * 0.7, y, s * f, s * 1.2, cols[k], -0.3);
+      L(c, [x, y - s, x, y + s], '#1b1b2f', U * 0.4);
+    }
+  },
+  ciudad(c, W, H, t, U) {
+    c.fillStyle = '#120a24'; c.fillRect(0, H * 0.965, W, H * 0.035);
+    const cols = ['#ff4d6d', '#ffd23f', '#4cc9f0'];
+    for (let k = 0; k < 3; k++) {
+      const dir = k % 2 ? -1 : 1, pos = (t * W * (0.12 + k * 0.04) + k * W * 0.5) % (W * 1.3), x = dir > 0 ? pos - W * 0.15 : W * 1.15 - pos, y = H * 0.972;
+      R(c, x - U * 4, y - U * 2.2, U * 8, U * 2.2, cols[k], U * 0.6); R(c, x - U * 2.2, y - U * 3.6, U * 4.4, U * 1.6, cols[k], U * 0.6);
+      C(c, x - U * 2.4, y, U * 0.9, '#111'); C(c, x + U * 2.4, y, U * 0.9, '#111');
+      C(c, x + dir * U * 4, y - U * 1.3, U * 0.5, '#fff6a8');
+    }
+  },
+  dramatico(c, W, H, t, U) {
+    for (const e of EMBERS) {
+      const y = H - ((t * e.sp * H + e.ph * H) % (H * 1.1)), x = e.x * W + Math.sin(t + e.ph) * U * 2;
+      c.globalAlpha = clamp(y / H); C(c, x, y, U * e.r, '#ff6b35');
+    }
+    c.globalAlpha = 1;
+  }
+};
+
+/* ================= TEXTO (pequeño, arriba o abajo) ================= */
+function textPos(sc, i) { if (S.subs) return 'top'; if (sc.tpos === 'top' || sc.tpos === 'bottom') return sc.tpos; return POS_PATTERN[i % POS_PATTERN.length]; }
+function layout(c, sc, i, W, H, st, pal) {
+  const pos = textPos(sc, i);
+  const key = `${W}x${H}|${S.theme}|${sc.text}|${pos}|${S.subs}`;
   if (sc._lay && sc._lay.key === key) return sc._lay;
-  const vert = H > W, hasChar = sc.char && sc.char !== 'ninguno';
-  let box;
-  if (vert) box = hasChar ? { x: W * .07, y: H * .09, w: W * .86, h: H * .37 } : { x: W * .07, y: H * .14, w: W * .86, h: H * .64 };
-  else box = hasChar ? { x: W * .05, y: H * .1, w: W * .52, h: H * .78 } : { x: W * .1, y: H * .12, w: W * .8, h: H * .74 };
+  const vert = H > W;
+  const bh = H * (vert ? 0.19 : 0.22);
+  const band = pos === 'top' ? { x: W * .05, y: H * .035, w: W * .9, h: bh } : { x: W * .05, y: H * .965 - bh, w: W * .9, h: bh };
+  let region = pos === 'top' ? { x: 0, y: band.y + band.h, w: W, h: H * .97 - (band.y + band.h) } : { x: 0, y: H * .03, w: W, h: band.y - H * .03 };
+  if (S.subs) region.h -= H * 0.11;
   const raw = sc.text.split(/\s+/).filter(Boolean);
   const nt = raw.map(norm);
   let keys = new Set();
-  nt.forEach((t, i) => { if (match(MAP_CHAR, t) || match(MAP_BG, t) || EMPH.has(t) || /\d/.test(t)) keys.add(i); });
-  if (!keys.size) { let bi = -1, bl = 5; nt.forEach((t, i) => { if (t.length > bl) { bl = t.length; bi = i; } }); if (bi >= 0) keys.add(bi); }
+  nt.forEach((t, k) => { if (match(MAP_CHAR, t) || match(MAP_BG, t) || EMPH.has(t) || /\d/.test(t)) keys.add(k); });
+  if (!keys.size) { let bi = -1, bl = 5; nt.forEach((t, k) => { if (t.length > bl) { bl = t.length; bi = k; } }); if (bi >= 0) keys.add(bi); }
   keys = new Set([...keys].slice(0, 3));
-  const num = meta.num;
-  let base = (vert ? W * .155 : H * .16) * (hasChar ? 1 : 1.2), numSize = 0, lines = [];
-  const numStr = num ? num.pre + Number(num.val).toLocaleString('es-ES', { minimumFractionDigits: num.dec, maximumFractionDigits: num.dec }) + num.suf : '';
+  let base = vert ? W * .075 : H * .085, lines = [];
+  const maxW = band.w * 0.92;
   for (let k = 0; k < 30; k++) {
-    numSize = num ? Math.min(box.w / (numStr.length * 0.5 + 0.4), base * 2.6) : 0;
     lines = []; let line = { words: [], width: 0 };
-    raw.forEach((w, i) => {
-      const isKey = keys.has(i), font = isKey ? st.keyFont : st.mainFont, size = isKey ? base * 1.22 : base;
+    raw.forEach((w, idx) => {
+      const isKey = keys.has(idx), font = isKey ? st.keyFont : st.mainFont, size = isKey ? base * 1.12 : base;
       const txt = UPPER[font] ? w.toUpperCase() : w;
       c.font = F(font, size); const ww = c.measureText(txt).width, sp = base * 0.28;
-      if (line.words.length && line.width + sp + ww > box.w) { lines.push(line); line = { words: [], width: 0 }; }
-      line.words.push({ txt, font, size, w: ww, isKey, idx: i, col: isKey ? (i % 2 ? st.accent2 : st.accent) : pal.text });
+      if (line.words.length && line.width + sp + ww > maxW) { lines.push(line); line = { words: [], width: 0 }; }
+      line.words.push({ txt, font, size, w: ww, isKey, idx, col: isKey ? (idx % 2 ? st.accent2 : st.accent) : pal.text });
       line.width += (line.words.length > 1 ? sp : 0) + ww;
     });
     if (line.words.length) lines.push(line);
     const widest = Math.max(...lines.map(l => l.width));
-    const total = lines.length * base * 1.2 + numSize * 1.05;
-    if (total <= box.h && widest <= box.w) break;
-    base *= 0.92;
+    if (lines.length * base * 1.3 <= band.h && widest <= maxW) break;
+    base *= 0.93;
   }
-  const lh = base * 1.2, total = lines.length * lh + numSize * 1.05;
-  const y0 = box.y + (box.h - total) / 2;
-  const words = [];
+  const lh = base * 1.3, total = lines.length * lh, y0 = band.y + (band.h - total) / 2;
+  const words = [], pills = [];
   lines.forEach((l, li) => {
-    let x = box.x + (box.w - l.width) / 2; const y = y0 + numSize * 1.05 + li * lh + lh * 0.8;
+    let x = band.x + (band.w - l.width) / 2; const y = y0 + li * lh + lh * 0.74;
+    pills.push({ x: x - base * 0.4, y: y0 + li * lh + lh * 0.04, w: l.width + base * 0.8, h: lh * 0.92, first: l.words[0].idx });
     l.words.forEach(w => { words.push({ ...w, x: x + w.w / 2, y }); x += w.w + base * 0.28; });
   });
-  const lay = { key, box, base, words, num: num ? { str: numStr, x: box.x + box.w / 2, y: y0 + numSize * 0.92, size: numSize } : null };
+  const lay = { key, pos, band, region, base, words, pills };
   sc._lay = lay; return lay;
 }
 function drawWord(c, w, txt, pal, scale, rot, dy, alpha) {
   c.save(); c.globalAlpha = alpha; c.translate(w.x, w.y + dy); c.rotate(rot); c.scale(scale, scale);
   c.font = F(w.font, w.size); c.textAlign = 'center'; c.textBaseline = 'alphabetic';
   c.lineJoin = 'round'; c.miterLimit = 2;
-  c.fillStyle = 'rgba(0,0,0,.28)'; c.fillText(txt, w.size * 0.05, w.size * 0.07);
-  c.lineWidth = w.size * 0.16; c.strokeStyle = pal.stroke; c.strokeText(txt, 0, 0);
+  c.lineWidth = w.size * 0.14; c.strokeStyle = pal.stroke; c.strokeText(txt, 0, 0);
   c.fillStyle = w.col; c.fillText(txt, 0, 0);
   c.restore();
 }
 
-/* ================= COMPOSICIÓN DEL FOTOGRAMA ================= */
-function charPos(sc, W, H, local, t) {
-  const vert = H > W; let x, y, s;
-  if (vert) { x = W / 2; y = H * .69; s = W * .3; } else { x = W * .76; y = H * .56; s = H * .3; }
-  let k = sc.cont ? 1 : back(clamp(local / 0.55));
-  if (sc.char === 'tiburon' || sc.char === 'pez' || sc.char === 'pajaro') {
-    const e = sc.cont ? 1 : out(clamp(local / 0.9));
-    x = lerp(-s * 1.8, x, e) + Math.sin(t * 0.6) * s * 0.18; y += Math.sin(t * 1.8) * s * 0.07; k = 1;
-  } else y += Math.sin(t * 2.2) * s * 0.03;
-  return { x, y, s, k };
+/* ================= FIGURAS: POSICIONES Y MOVIMIENTO ================= */
+function figSlots(lay, W, H, nEx) {
+  const r = lay.region, vert = H > W;
+  let s = Math.min(r.w * (vert ? .34 : .22), r.h * (vert ? .36 : .42));
+  if (nEx) s *= 0.9;
+  const main = { x: r.x + r.w / 2, y: r.y + r.h * (nEx ? .47 : .52), s };
+  const ex = vert
+    ? [{ x: r.x + r.w * .2, y: r.y + r.h * .84, s: s * .55 }, { x: r.x + r.w * .8, y: r.y + r.h * .17, s: s * .5 }]
+    : [{ x: r.x + r.w * .16, y: r.y + r.h * .6, s: s * .7 }, { x: r.x + r.w * .84, y: r.y + r.h * .42, s: s * .65 }];
+  return { main, ex };
+}
+function drawFig(c, name, slot, local, t, o) {
+  if (!CH[name]) return null;
+  const p = o.cont ? 1 : clamp((local - o.delay) / 0.7);
+  if (p <= 0) return null;
+  let x = slot.x, y = slot.y, k = 1, rot = 0;
+  const s = slot.s, swim = SWIM[name];
+  if (p < 1) {
+    if (swim) { x = lerp(o.dir > 0 ? -s * 1.8 : o.W + s * 1.8, x, out(p)); }
+    else if (o.enter === 0) k = back(p);
+    else if (o.enter === 1) { const e = out(p); x = lerp(o.dir > 0 ? -s * 1.6 : o.W + s * 1.6, x, e); rot = (1 - e) * -0.5 * o.dir; }
+    else if (o.enter === 2) { y = lerp(-s * 2.2, y, bounce(p)); }
+    else { k = out(p); rot = (1 - out(p)) * -4; }
+  }
+  if (swim) { x += Math.sin(t * 0.6 + o.ph) * s * 0.22; y += Math.sin(t * 1.8 + o.ph) * s * 0.08; rot += Math.sin(t * 1.8 + o.ph + 1) * 0.05; }
+  else { y += Math.sin(t * 2.2 + o.ph) * s * 0.04; }
+  c.save(); c.translate(x, y); c.rotate(rot);
+  const flip = swim && o.dir < 0 ? -1 : 1;
+  c.scale(k * flip * s / 100, k * s / 100);
+  CH[name](c, t + o.ph, local);
+  c.restore();
+  return { x, y, s: s * k };
 }
 function findScene(t) { const sc = S.scenes; let i = 0; while (i < sc.length - 1 && t >= sc[i].end) i++; return i; }
 function getTotal() { if (audioBuf) return audioBuf.duration; if (S.scenes.length) return S.scenes[S.scenes.length - 1].end; return Math.max(3, +$('manualDur').value || 30); }
 
 function drawEmpty() {
-  const W = cv.width, H = cv.height, pal = THEMES[S.theme];
-  const st = { absIdx: 0, shapes: Array.from({ length: 7 }, (_, i) => ({ type: i % 3, x: (i * 0.37) % 1, y: (i * 0.53) % 1, r: 0.15, rot: 0.2, ph: i, c: pal.acc[i % pal.acc.length] })) };
-  BG.abstracto(cx, W, H, performance.now() / 1000, st, pal);
-  cx.font = F('Bangers', Math.min(W, H) * 0.1); cx.textAlign = 'center'; cx.fillStyle = '#fff'; cx.lineWidth = Math.min(W, H) * 0.015; cx.strokeStyle = '#14142b';
-  cx.strokeText('Pega tu guion', W / 2, H / 2); cx.fillText('Pega tu guion', W / 2, H / 2);
+  const W = cv.width, H = cv.height, pal = THEMES[S.theme], U = Math.min(W, H) / 100;
+  BG.oceano(cx, W, H, performance.now() / 1000);
+  AMB.oceano(cx, W, H, performance.now() / 1000, U);
+  cx.save(); cx.translate(W / 2, H / 2); const s = Math.min(W, H) * 0.3; cx.scale(s / 100, s / 100); CH.tiburon(cx, 0, 0); cx.restore();
+  cx.font = F('Fredoka', U * 6); cx.textAlign = 'center'; cx.fillStyle = '#fff'; cx.lineWidth = U * 1; cx.strokeStyle = '#14142b';
+  cx.strokeText('Pega tu guion y genera', W / 2, H * 0.15); cx.fillText('Pega tu guion y genera', W / 2, H * 0.15);
 }
 
+/* ================= COMPOSICIÓN DEL FOTOGRAMA ================= */
 function drawAt(t) {
   const W = cv.width, H = cv.height, c = cx;
   if (!S.scenes.length) { drawEmpty(); return; }
   const pal = THEMES[S.theme] || THEMES.vibrante;
   const i = findScene(t), sc = S.scenes[i];
-  const local = Math.max(0, t - sc.start), dur = Math.max(0.3, sc.end - sc.start);
+  const dur = Math.max(0.3, sc.end - sc.start);
+  const local = Math.max(0, t - sc.start) + (i === 0 ? 0.35 : 0);
   const st = sceneStyle(sc, pal), meta = getMeta(sc);
-  const U = Math.min(W, H) / 100, vert = H > W;
-  const hasChar = sc.char && sc.char !== 'ninguno' && CH[sc.char];
+  const U = Math.min(W, H) / 100;
+  const lay = layout(c, sc, i, W, H, st, pal);
+  const extras = (sc.extras || []).filter(e => e && e !== 'ninguno' && CH[e]).slice(0, 2);
+  const hasMain = sc.char && sc.char !== 'ninguno' && CH[sc.char];
+
   c.save();
   if (meta.ex && local < 0.6) { const a = (0.6 - local) / 0.6 * U * 1.2; c.translate(Math.sin(t * 90) * a, Math.cos(t * 77) * a); }
+
+  // Fondo con movimiento de cámara
   c.save(); const z = 1.05 + 0.03 * Math.sin(t * 0.3); c.translate(W / 2, H / 2); c.scale(z, z); c.translate(-W / 2, -H / 2);
-  (BG[sc.bg] || BG.abstracto)(c, W, H, t, st, pal); c.restore();
-  const lay = layout(c, sc, W, H, st, pal, meta);
+  (BG[sc.bg] || BG.abstracto)(c, W, H, t, st, pal);
+  c.restore();
+  if (AMB[sc.bg]) AMB[sc.bg](c, W, H, t, U);
 
   for (const sp of st.sparkles) {
     const a = clamp((local - 0.3 - sp.ph * 0.1) / 0.4); if (a <= 0) continue;
     c.globalAlpha = a * (0.5 + 0.5 * Math.sin(t * 4 + sp.ph));
-    sparkle(c, sp.x * W, sp.y * H * 0.9 + H * 0.05, U * 2.2 * sp.k, sp.ph > 3 ? st.accent : '#ffffff');
+    sparkle(c, sp.x * W, sp.y * H * 0.9 + H * 0.05, U * 2 * sp.k, sp.ph > 3 ? st.accent : '#ffffff');
   }
   c.globalAlpha = 1;
-  if (meta.q) {
-    for (let k = 0; k < 2; k++) {
-      const a = clamp((local - 0.2 - k * 0.2) / 0.4); if (a <= 0) continue;
-      c.save(); c.globalAlpha = a; c.translate(k ? W * .88 : W * .12, k ? H * .2 : H * .82); c.rotate(Math.sin(t * 2 + k) * 0.3); c.scale(back(a), back(a));
-      c.font = F('Bangers', U * 16); c.textAlign = 'center'; c.lineWidth = U * 1.4; c.strokeStyle = pal.stroke; c.strokeText('?', 0, 0); c.fillStyle = k ? st.accent2 : st.accent; c.fillText('?', 0, 0); c.restore();
+
+  // Figuras (lo principal del video), con zoom lento de cámara
+  const reg = lay.region, rcx = reg.x + reg.w / 2, rcy = reg.y + reg.h / 2;
+  c.save();
+  const zz = 1 + 0.09 * st.zoomDir * inOut(clamp(local / dur)) + (st.zoomDir < 0 ? 0.09 : 0);
+  c.translate(rcx, rcy); c.scale(zz, zz); c.translate(-rcx, -rcy);
+  const slots = figSlots(lay, W, H, extras.length);
+  const prevSc = S.scenes[i - 1];
+  extras.forEach((e, k) => {
+    const cont = prevSc && (prevSc.extras || []).includes(e);
+    drawFig(c, e, slots.ex[k], local, t, { delay: 0.35 + k * 0.3, enter: (st.enterEx + k) % 4, dir: k ? -1 : 1, ph: 1.7 + k * 2.3, W, cont });
+  });
+  let mp = null;
+  if (hasMain) mp = drawFig(c, sc.char, slots.main, local, t, { delay: 0, enter: st.enter, dir: 1, ph: 0, W, cont: !!sc.cont });
+
+  // Número en burbuja junto al personaje
+  if (meta.num) {
+    const n = meta.num, m = slots.main;
+    const r = m.s * 0.34;
+    let bx = extras.length >= 2 ? m.x - m.s * 0.95 : m.x + m.s * 0.95, by = m.y - m.s * 0.8;
+    bx = clamp(bx, r + U * 2, W - r - U * 2); by = clamp(by, reg.y + r + U, reg.y + reg.h - r - U);
+    const pp = clamp((local - 0.3) / 0.45);
+    if (pp > 0) {
+      const v = n.year ? n.val : n.val * out(clamp((local - 0.3) / Math.min(1.4, dur * 0.5)));
+      const str = n.pre + Number(v).toLocaleString('es-ES', { minimumFractionDigits: n.dec, maximumFractionDigits: n.dec }) + n.suf;
+      c.save(); c.translate(bx, by); c.rotate(Math.sin(t * 2) * 0.06); const kk = back(pp) * (1 + 0.04 * Math.sin(t * 6)); c.scale(kk, kk);
+      C(c, 0, 0, r * 1.08, pal.stroke); C(c, 0, 0, r, st.accent);
+      let fs = r * 1.1; c.font = F('Bebas Neue', fs); const tw = c.measureText(str).width; if (tw > r * 1.6) fs *= r * 1.6 / tw;
+      c.font = F('Bebas Neue', fs); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#1b1b2f'; c.fillText(str, 0, r * 0.06);
+      c.restore();
     }
   }
-  let cp = null;
-  if (hasChar) {
-    cp = charPos(sc, W, H, local, t);
-    c.save(); c.translate(cp.x, cp.y); c.scale(cp.k * cp.s / 100, cp.k * cp.s / 100); CH[sc.char](c, t, local); c.restore();
-    if (st.arrow && !sc.cont) {
-      const q = clamp((local - 0.7) / 0.5);
-      if (q > 0) {
-        let x0, y0, x1, y1, qx, qy;
-        if (vert) { x0 = W * .82; y0 = lay.box.y + lay.box.h; x1 = W / 2 + cp.s * .75; y1 = H * .69 - cp.s * .85; qx = W * .97; qy = (y0 + y1) / 2; }
-        else { x0 = lay.box.x + lay.box.w * .7; y0 = H * .86; x1 = W * .76 - cp.s * 1.05; y1 = H * .56 + cp.s * .45; qx = (x0 + x1) / 2; qy = H * .99; }
+  if (meta.q) {
+    const qPos = extras.length ? [[.88, .9]] : [[.12, .14], [.88, .88]];
+    for (let k = 0; k < qPos.length; k++) {
+      const a = clamp((local - 0.2 - k * 0.2) / 0.4); if (a <= 0) continue;
+      c.save(); c.globalAlpha = a; c.translate(reg.x + reg.w * qPos[k][0], reg.y + reg.h * qPos[k][1]); c.rotate(Math.sin(t * 2 + k) * 0.3); c.scale(back(a), back(a));
+      c.font = F('Bangers', U * 11); c.textAlign = 'center'; c.lineWidth = U * 1.2; c.strokeStyle = pal.stroke; c.strokeText('?', 0, 0); c.fillStyle = k ? st.accent2 : st.accent; c.fillText('?', 0, 0); c.restore();
+    }
+  }
+  c.restore();
+
+  // Flecha del texto al personaje
+  if (mp && st.arrow && !sc.cont) {
+    const q = clamp((local - 0.9) / 0.5);
+    if (q > 0) {
+      const b = lay.band, top = lay.pos === 'top';
+      const x0 = b.x + b.w * (top ? .85 : .15), y0 = top ? b.y + b.h + U : b.y - U;
+      const dx = x0 - mp.x, dy = y0 - mp.y, d = Math.hypot(dx, dy) || 1;
+      const x1 = mp.x + dx / d * mp.s * 1.05, y1 = mp.y + dy / d * mp.s * 1.05;
+      const qx = (x0 + x1) / 2 - dy / d * d * 0.2, qy = (y0 + y1) / 2 + dx / d * d * 0.2;
+      if (Math.hypot(x1 - x0, y1 - y0) > U * 6) {
         c.beginPath(); c.moveTo(x0, y0);
-        const N = 30; let px = x0, py = y0;
-        for (let j = 1; j <= N * q; j++) { const u = j / N; px = (1 - u) * (1 - u) * x0 + 2 * (1 - u) * u * qx + u * u * x1; py = (1 - u) * (1 - u) * y0 + 2 * (1 - u) * u * qy + u * u * y1; c.lineTo(px, py); }
-        c.strokeStyle = pal.stroke; c.lineWidth = U * 1.6; c.lineCap = 'round'; c.stroke();
-        c.strokeStyle = st.accent; c.lineWidth = U * 0.9; c.stroke();
-        if (q >= 1) { const ang = Math.atan2(y1 - qy, x1 - qx), h = U * 4; c.beginPath(); c.moveTo(x1 - Math.cos(ang - 0.5) * h, y1 - Math.sin(ang - 0.5) * h); c.lineTo(x1, y1); c.lineTo(x1 - Math.cos(ang + 0.5) * h, y1 - Math.sin(ang + 0.5) * h); c.strokeStyle = pal.stroke; c.lineWidth = U * 1.6; c.stroke(); c.strokeStyle = st.accent; c.lineWidth = U * 0.9; c.stroke(); }
+        const N = 30;
+        for (let j = 1; j <= N * q; j++) { const u = j / N; c.lineTo((1 - u) * (1 - u) * x0 + 2 * (1 - u) * u * qx + u * u * x1, (1 - u) * (1 - u) * y0 + 2 * (1 - u) * u * qy + u * u * y1); }
+        c.strokeStyle = pal.stroke; c.lineWidth = U * 1.4; c.lineCap = 'round'; c.lineJoin = 'round'; c.stroke();
+        c.strokeStyle = st.accent; c.lineWidth = U * 0.75; c.stroke();
+        if (q >= 1) { const ang = Math.atan2(y1 - qy, x1 - qx), h = U * 3.2; c.beginPath(); c.moveTo(x1 - Math.cos(ang - 0.5) * h, y1 - Math.sin(ang - 0.5) * h); c.lineTo(x1, y1); c.lineTo(x1 - Math.cos(ang + 0.5) * h, y1 - Math.sin(ang + 0.5) * h); c.strokeStyle = pal.stroke; c.lineWidth = U * 1.4; c.stroke(); c.strokeStyle = st.accent; c.lineWidth = U * 0.75; c.stroke(); }
       }
     }
   }
-  if (lay.num) {
-    const n = meta.num, p = n.year ? 1 : out(clamp(local / Math.min(1.3, dur * 0.5)));
-    const v = n.val * p;
-    const str = n.pre + Number(v).toLocaleString('es-ES', { minimumFractionDigits: n.dec, maximumFractionDigits: n.dec }) + n.suf;
-    const w = { x: lay.num.x, y: lay.num.y, font: 'Bebas Neue', size: lay.num.size, col: st.accent };
-    const pop = back(clamp(local / 0.4)) * (1 + 0.04 * Math.sin(t * 6));
-    drawWord(c, w, str, pal, Math.max(0.01, pop), -0.03, 0, 1);
+
+  // Texto pequeño en su franja (arriba o abajo)
+  const n = lay.words.length, span = Math.min(dur * 0.6, Math.max(0.5, n * 0.28));
+  const appear = idx => 0.1 + (n > 1 ? idx * span / n : 0);
+  for (const pl of lay.pills) {
+    const a = clamp((local - appear(pl.first) + 0.05) / 0.25); if (a <= 0) continue;
+    c.save(); c.globalAlpha = a; const sx = 0.6 + 0.4 * out(a);
+    c.translate(pl.x + pl.w / 2, pl.y + pl.h / 2); c.scale(sx, 1);
+    R(c, -pl.w / 2, -pl.h / 2, pl.w, pl.h, pal.pill, pl.h * 0.3);
+    c.restore();
   }
-  const n = lay.words.length, span = Math.min(dur * 0.65, Math.max(0.5, n * 0.3));
   for (const w of lay.words) {
-    const a0 = 0.08 + (n > 1 ? w.idx * span / n : 0), p = clamp((local - a0) / 0.35);
+    const a0 = appear(w.idx), p = clamp((local - a0) / 0.3);
     if (p <= 0) continue;
     const rot = w.isKey ? Math.sin(t * 3 + w.idx) * 0.05 : 0;
-    drawWord(c, w, w.txt, pal, Math.max(0.01, back(p)), rot, (1 - out(p)) * w.size * 0.4, Math.min(1, p * 3));
+    drawWord(c, w, w.txt, pal, Math.max(0.01, back(p)), rot, (1 - out(p)) * w.size * 0.35, Math.min(1, p * 3));
     if (w.isKey) {
-      const q = clamp((local - a0 - 0.3) / 0.4);
+      const q = clamp((local - a0 - 0.25) / 0.35);
       if (q > 0) {
-        const x0 = w.x - w.w * 0.62, x1 = x0 + w.w * 1.24 * q, y = w.y + w.size * 0.2;
-        c.beginPath(); c.moveTo(x0, y); c.quadraticCurveTo((x0 + x1) / 2, y + w.size * 0.12, x1, y - w.size * 0.04);
-        c.strokeStyle = w.col === st.accent ? st.accent2 : st.accent; c.lineWidth = w.size * 0.09; c.lineCap = 'round'; c.stroke();
+        const x0 = w.x - w.w * 0.55, x1 = x0 + w.w * 1.1 * q, y = w.y + w.size * 0.16;
+        c.beginPath(); c.moveTo(x0, y); c.quadraticCurveTo((x0 + x1) / 2, y + w.size * 0.1, x1, y - w.size * 0.03);
+        c.strokeStyle = w.col === st.accent ? st.accent2 : st.accent; c.lineWidth = w.size * 0.08; c.lineCap = 'round'; c.stroke();
       }
     }
   }
@@ -823,12 +1003,12 @@ function drawAt(t) {
   drawTransition(c, t, W, H, pal, i);
 }
 function drawSubs(c, sc, W, H, pal) {
-  const U = Math.min(W, H) / 100, size = U * 4.2, maxW = W * 0.86;
+  const U = Math.min(W, H) / 100, size = U * 4, maxW = W * 0.86;
   c.font = F('Fredoka', size);
   const words = sc.text.split(/\s+/); const lines = []; let cur = '';
   for (const w of words) { const t2 = cur ? cur + ' ' + w : w; if (c.measureText(t2).width > maxW && cur) { lines.push(cur); cur = w; } else cur = t2; }
   if (cur) lines.push(cur);
-  const lh = size * 1.3, bh = lines.length * lh + size * 0.8, by = H - bh - H * 0.04;
+  const lh = size * 1.3, bh = lines.length * lh + size * 0.8, by = H - bh - H * 0.03;
   R(c, W * 0.05, by, W * 0.9, bh, 'rgba(0,0,0,.6)', U * 2);
   c.fillStyle = '#ffffff'; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
   lines.forEach((l, k) => c.fillText(l, W / 2, by + size * 0.4 + lh * (k + 0.8)));
@@ -861,7 +1041,7 @@ function drawTransition(c, t, W, H, pal, i) {
 }
 
 /* ================= REPRODUCCIÓN ================= */
-let playing = false, playStart = 0, playOffset = 0, srcNode = null, drawPending = false;
+let playing = false, playStart = 0, playOffset = 0, srcNode = null, drawPending = false, seeking = false, recording = false, cancelRec = false;
 function curTime() { return playing ? AC().currentTime - playStart : playOffset; }
 function requestDraw() { if (drawPending || playing) return; drawPending = true; requestAnimationFrame(() => { drawPending = false; if (!playing && !recording) { drawAt(playOffset); updateTimeUI(playOffset); } }); }
 function updateTimeUI(t) {
@@ -911,22 +1091,32 @@ function drawWave(t) {
 
 /* ================= LISTA DE ESCENAS ================= */
 function opts(list, val) { return list.map(([k, l]) => `<option value="${k}"${k === val ? ' selected' : ''}>${l}</option>`).join(''); }
+function clearCache(sc) { sc._lay = null; }
 function renderSceneList() {
   const box = $('sceneList'); box.innerHTML = '';
   $('scCount').textContent = S.scenes.length;
   S.scenes.forEach((sc, i) => {
+    if (!Array.isArray(sc.extras)) sc.extras = [];
     const d = document.createElement('div'); d.className = 'scene';
     d.innerHTML = `<div class="head"><b>Escena ${i + 1}</b><span class="pill dur"></span><button class="small playOne">▶ Ver</button><button class="small del">Borrar</button></div>
       <div class="grid"><div><label>Empieza (seg)</label><input type="number" step="0.1" min="0" class="st"></div><div><label>Termina (seg)</label><input type="number" step="0.1" class="en" disabled></div></div>
       <label>Texto</label><textarea class="tx"></textarea>
-      <div class="grid"><div><label>Dibujo</label><select class="ch">${opts(CHARS, sc.char)}</select></div><div><label>Fondo</label><select class="bg">${opts(BGS, sc.bg)}</select></div></div>`;
+      <div class="grid">
+        <div><label>Dibujo principal</label><select class="ch">${opts(CHARS, sc.char)}</select></div>
+        <div><label>Fondo</label><select class="bg">${opts(BGS, sc.bg)}</select></div>
+        <div><label>Dibujo extra 1</label><select class="e1">${opts(CHARS, sc.extras[0] || 'ninguno')}</select></div>
+        <div><label>Dibujo extra 2</label><select class="e2">${opts(CHARS, sc.extras[1] || 'ninguno')}</select></div>
+        <div><label>Letras</label><select class="tp">${opts(TPOS, sc.tpos || 'auto')}</select></div>
+      </div>`;
     const q = s => d.querySelector(s);
-    const refresh = () => { q('.st').value = sc.start; q('.en').value = sc.end; q('.dur').textContent = (sc.end - sc.start).toFixed(1) + ' s'; };
-    refresh();
+    q('.st').value = sc.start; q('.en').value = sc.end; q('.dur').textContent = (sc.end - sc.start).toFixed(1) + ' s';
     q('.tx').value = sc.text;
-    q('.tx').oninput = e => { sc.text = e.target.value; sc._lay = null; requestDraw(); saveSoon(); };
-    q('.ch').onchange = e => { sc.char = e.target.value; sc.cont = 0; sc._lay = null; requestDraw(); saveSoon(); };
+    const setExtras = () => { sc.extras = [q('.e1').value, q('.e2').value].filter(e => e !== 'ninguno'); requestDraw(); saveSoon(); };
+    q('.tx').oninput = e => { sc.text = e.target.value; clearCache(sc); requestDraw(); saveSoon(); };
+    q('.ch').onchange = e => { sc.char = e.target.value; sc.cont = 0; requestDraw(); saveSoon(); };
     q('.bg').onchange = e => { sc.bg = e.target.value; requestDraw(); saveSoon(); };
+    q('.e1').onchange = setExtras; q('.e2').onchange = setExtras;
+    q('.tp').onchange = e => { sc.tpos = e.target.value; clearCache(sc); requestDraw(); saveSoon(); };
     q('.st').onchange = e => {
       if (i === 0) { e.target.value = 0; return; }
       const prev = S.scenes[i - 1]; let v = +e.target.value;
@@ -937,14 +1127,13 @@ function renderSceneList() {
     q('.del').onclick = () => {
       if (S.scenes.length < 2) { toast('Debe quedar al menos una escena'); return; }
       if (i > 0) S.scenes[i - 1].end = sc.end; else S.scenes[1].start = 0;
-      S.scenes.splice(i, 1); renderSceneList(); drawWave(); requestDraw(); saveSoon();
+      S.scenes.splice(i, 1); S.scenes.forEach(clearCache); renderSceneList(); drawWave(); requestDraw(); saveSoon();
     };
     box.appendChild(d);
   });
 }
 
 /* ================= GRABAR VIDEO ================= */
-let recording = false, cancelRec = false;
 function pickMime() {
   const list = ['video/mp4;codecs="avc1.42E01E,mp4a.40.2"', 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs="vp9,opus"', 'video/webm;codecs="vp8,opus"', 'video/webm'];
   for (const m of list) { try { if (window.MediaRecorder && MediaRecorder.isTypeSupported(m)) return m; } catch (e) {} }
@@ -1044,10 +1233,12 @@ async function idbDel(k) { const db = await idb(); return new Promise(res => { c
 const strip = (k, v) => k.startsWith('_') ? undefined : v;
 function saveLocal() { S.script = $('script').value; S.manualDur = +$('manualDur').value || 30; try { localStorage.setItem('fvs_project', JSON.stringify(S, strip)); } catch (e) {} }
 let saveT = 0; function saveSoon() { clearTimeout(saveT); saveT = setTimeout(saveLocal, 600); }
+const TPOS_OUT = { auto: 'auto', top: 'arriba', bottom: 'abajo' };
+const TPOS_IN = { auto: 'auto', arriba: 'top', abajo: 'bottom', top: 'top', bottom: 'bottom' };
 function toJSON() {
   return JSON.stringify({
     app: 'Fers Vector Studio', formato: S.format, calidad: S.quality, estilo: S.theme, subtitulos: S.subs, duracion: +getTotal().toFixed(2), guion: $('script').value,
-    escenas: S.scenes.map(s => ({ inicio: s.start, fin: s.end, texto: s.text, personaje: s.char, fondo: s.bg }))
+    escenas: S.scenes.map(s => ({ inicio: s.start, fin: s.end, texto: s.text, personaje: s.char, extras: s.extras || [], fondo: s.bg, letras: TPOS_OUT[s.tpos || 'auto'] }))
   }, null, 2);
 }
 function importJSON(txt) {
@@ -1060,9 +1251,11 @@ function importJSON(txt) {
   if (typeof d.subtitulos === 'boolean') S.subs = d.subtitulos;
   if (d.guion) $('script').value = d.guion;
   const validC = new Set(CHARS.map(c => c[0])), validB = new Set(BGS.map(b => b[0]));
+  const vc = v => { const n = norm(String(v || 'ninguno')); return validC.has(n) ? n : 'ninguno'; };
   S.scenes = list.map((s, i) => {
-    const ch = norm(String(s.personaje || s.character || s.char || 'ninguno')), bg = norm(String(s.fondo || s.background || s.bg || 'abstracto'));
-    return { start: +(s.inicio ?? s.start ?? 0), end: +(s.fin ?? s.end ?? 0), text: String(s.texto || s.text || ''), char: validC.has(ch) ? ch : 'ninguno', bg: validB.has(bg) ? bg : 'abstracto', cont: 0, seed: hash(String(s.texto || s.text || '')) + i * 7919 };
+    const bg = norm(String(s.fondo || s.background || s.bg || 'abstracto'));
+    const ex = (Array.isArray(s.extras) ? s.extras : []).map(vc).filter(e => e !== 'ninguno').slice(0, 2);
+    return { start: +(s.inicio ?? s.start ?? 0), end: +(s.fin ?? s.end ?? 0), text: String(s.texto || s.text || ''), char: vc(s.personaje || s.character || s.char), extras: ex, bg: validB.has(bg) ? bg : 'abstracto', tpos: TPOS_IN[norm(String(s.letras || s.tpos || 'auto'))] || 'auto', cont: 0, seed: hash(String(s.texto || s.text || '')) + i * 7919 };
   }).sort((a, b) => a.start - b.start);
   S.scenes.forEach((s, i) => {
     const nx = S.scenes[i + 1];
@@ -1079,7 +1272,7 @@ function importJSON(txt) {
 function setCanvasSize() {
   const v = S.format === '9:16', q = S.quality;
   const w = v ? (q >= 1080 ? 1080 : 720) : (q >= 1080 ? 1920 : 1280), h = v ? (q >= 1080 ? 1920 : 1280) : (q >= 1080 ? 1080 : 720);
-  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; S.scenes.forEach(s => s._lay = null); }
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; S.scenes.forEach(clearCache); }
 }
 function applySettingsUI() {
   document.querySelectorAll('#fmtSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === S.format));
@@ -1091,12 +1284,11 @@ $('theme').innerHTML = Object.entries(THEMES).map(([k, v]) => `<option value="${
 document.querySelectorAll('#fmtSeg button').forEach(b => b.onclick = () => { S.format = b.dataset.v; applySettingsUI(); saveSoon(); });
 document.querySelectorAll('#qSeg button').forEach(b => b.onclick = () => { S.quality = +b.dataset.v; applySettingsUI(); saveSoon(); });
 $('theme').onchange = e => { S.theme = e.target.value; S.scenes.forEach(s => { s._lay = null; s._st = null; }); requestDraw(); saveSoon(); };
-$('subs').onchange = e => { S.subs = e.target.checked; S.scenes.forEach(s => s._lay = null); requestDraw(); saveSoon(); };
+$('subs').onchange = e => { S.subs = e.target.checked; S.scenes.forEach(clearCache); requestDraw(); saveSoon(); };
 $('script').oninput = saveSoon;
 $('manualDur').onchange = () => { requestDraw(); saveSoon(); };
 $('genBtn').onclick = async () => { await fontsReady(); generate(); };
 $('playBtn').onclick = () => playing ? pauseP() : playP();
-let seeking = false;
 $('seek').oninput = e => { seeking = true; const t = +e.target.value / 1000 * getTotal(); pauseP(); playOffset = t; drawAt(t); $('timeLbl').textContent = fmtTime(t) + ' / ' + fmtTime(getTotal()); drawWave(t); };
 $('seek').onchange = () => { seeking = false; };
 $('wave').onpointerdown = e => { const r = e.target.getBoundingClientRect(); seekTo((e.clientX - r.left) / r.width * getTotal()); };
@@ -1130,6 +1322,7 @@ window.addEventListener('resize', () => drawWave());
     const saved = JSON.parse(localStorage.getItem('fvs_project') || 'null');
     if (saved) {
       Object.assign(S, saved);
+      S.scenes.forEach(s => { if (!Array.isArray(s.extras)) s.extras = []; if (!s.tpos) s.tpos = 'auto'; });
       $('script').value = S.script || ''; $('manualDur').value = S.manualDur || 30;
     }
   } catch (e) {}
@@ -1137,8 +1330,8 @@ window.addEventListener('resize', () => drawWave());
   applySettingsUI(); renderSceneList();
   await fontsReady();
   try { const a = await idbGet('audio'); if (a && a.blob) await loadAudioBlob(a.blob, a.name); } catch (e) {}
-  drawWave(); S.scenes.forEach(s => s._lay = null); requestDraw();
-  document.fonts.ready.then(() => { S.scenes.forEach(s => s._lay = null); requestDraw(); });
+  drawWave(); S.scenes.forEach(clearCache); requestDraw();
+  document.fonts.ready.then(() => { S.scenes.forEach(clearCache); requestDraw(); });
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
 </script>
